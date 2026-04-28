@@ -1,0 +1,938 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GPT 5.5 Silicon Biochem Standalone Live Cell</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #060810;
+    --panel: #0c1322;
+    --panel2: #10192b;
+    --line: #26344f;
+    --text: #dce6fb;
+    --muted: #92a1bd;
+    --cyan: #64ffe3;
+    --green: #50d890;
+    --gold: #e6cf3f;
+    --purple: #b071ff;
+    --orange: #ffb347;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  header {
+    height: 58px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #111827, #0b111d);
+  }
+  h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: 0;
+  }
+  .sub {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  #layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    height: calc(100vh - 58px);
+  }
+  #stageWrap {
+    position: relative;
+    min-width: 0;
+    background:
+      radial-gradient(circle at 45% 40%, rgba(32, 68, 118, 0.16), transparent 38%),
+      radial-gradient(circle at 55% 58%, rgba(100, 255, 227, 0.06), transparent 35%),
+      #050711;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  aside {
+    overflow: auto;
+    border-left: 1px solid var(--line);
+    background: var(--panel);
+    padding: 12px;
+  }
+  .controls {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  button {
+    border: 1px solid #385078;
+    background: #18284a;
+    color: white;
+    padding: 7px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  button:hover { background: #213761; }
+  label {
+    display: grid;
+    grid-template-columns: 1fr 70px;
+    gap: 10px;
+    align-items: center;
+    color: var(--muted);
+    font-size: 12px;
+    margin: 8px 0;
+  }
+  input[type="range"] { width: 100%; }
+  .stat {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    padding: 7px 0;
+    border-bottom: 1px solid #1d2940;
+    font-size: 13px;
+  }
+  .label { color: var(--muted); }
+  h2 {
+    margin: 15px 0 8px;
+    color: #c9d6ee;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .legend {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 6px;
+  }
+  .note {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  #graph {
+    width: 100%;
+    height: 130px;
+    background: var(--panel2);
+    border: 1px solid #1d2940;
+    border-radius: 6px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>GPT 5.5 Silicon Biochem Standalone Live Cell</h1>
+  <div class="sub">Runs in the browser: SNA readers, silicosomes, silicotria energy organelles, metallosomes, vesicles, membrane channels, NH3/NH4SH cytoplasm.</div>
+</header>
+<div id="layout">
+  <div id="stageWrap">
+    <canvas id="stage"></canvas>
+  </div>
+  <aside>
+    <div class="controls">
+      <button id="pauseBtn">Pause</button>
+      <button id="resetBtn">Reset</button>
+      <button id="burstBtn">Mist intake burst</button>
+    </div>
+    <label>Simulation speed <input id="speed" type="range" min="0.2" max="4" step="0.1" value="1.2"></label>
+    <label>Cytoplasm detail <input id="detail" type="range" min="400" max="3600" step="100" value="1800"></label>
+    <label>Membrane branching <input id="branching" type="range" min="0" max="1" step="0.01" value="0.62"></label>
+    <label>Silane fuel pressure <input id="fuelPressure" type="range" min="0" max="1" step="0.01" value="0.55"></label>
+
+    <h2>Live State</h2>
+    <div class="stat"><span class="label">Step</span><span id="step">0</span></div>
+    <div class="stat"><span class="label">SiTP</span><span id="sitp">0</span></div>
+    <div class="stat"><span class="label">Membrane potential</span><span id="potential">0</span></div>
+    <div class="stat"><span class="label">Active transcripts</span><span id="transcripts">0</span></div>
+    <div class="stat"><span class="label">Proteins folded</span><span id="proteins">0</span></div>
+    <div class="stat"><span class="label">Metallosilicon cofactors</span><span id="metals">0</span></div>
+    <div class="stat"><span class="label">Vesicles delivered</span><span id="vesicles">0</span></div>
+    <div class="stat"><span class="label">Membrane fluidity</span><span id="fluidity">0</span></div>
+    <div class="stat"><span class="label">Silathioamide bonds</span><span id="bonds">0</span></div>
+
+    <h2>Chemistry Graph</h2>
+    <canvas id="graph"></canvas>
+
+    <h2>Legend</h2>
+    <div class="legend" id="legend"></div>
+
+    <h2>What Is Being Simulated</h2>
+    <div class="note">
+      This is not a static render. The page updates every animation frame.
+      Polymerases read the purple SNA genome and emit transcripts. Silicosomes
+      bind transcripts and consume SiTP plus amino monomers to fold silicon
+      proteins. Silicotria oxidize Si-H fuel in NH4SH/NH3 cytosol. Metallosomes
+      mature Fe/Al metallosilicon cofactors. Vesicles move products along
+      siloxane cytoskeleton tracks.
+      <br><br>
+      Silicon differences encoded: silathioamide protein bonds, polysilazane
+      membrane instead of carbon fats, branching-controlled fluidity, Fe/Al
+      metal ligation, Si-H fuel reactivity, and NH3/NH4SH solvent buffering.
+    </div>
+  </aside>
+</div>
+
+<script>
+"use strict";
+
+const canvas = document.getElementById("stage");
+const ctx = canvas.getContext("2d");
+const graphCanvas = document.getElementById("graph");
+const gctx = graphCanvas.getContext("2d");
+
+const TYPE = {
+  amino: 0,
+  silane: 1,
+  nh3: 2,
+  nh4sh: 3,
+  fe: 4,
+  al: 5,
+  protein: 6,
+  h2: 7,
+  sitp: 8,
+  cofactor: 9
+};
+
+const typeNames = ["amino", "silane", "NH3", "NH4SH", "Fe", "Al", "protein", "H2 waste", "SiTP", "cofactor"];
+const typeColors = ["#82b1ff", "#c6a56a", "#4d6fff", "#e6cf3f", "#c55d35", "#c2c7d0", "#50d890", "#d9d9d9", "#64ffe3", "#ffb347"];
+const geneNames = [
+  "silathioamide synthase",
+  "silane dehydrogenase",
+  "silazane channel",
+  "silicoferritin",
+  "SNA polymerase",
+  "silicosome subunit"
+];
+const geneColors = ["#50d890", "#73d2ff", "#ffffff", "#ffb347", "#d2adff", "#7affb2"];
+
+document.getElementById("legend").innerHTML = typeNames.map((n, i) =>
+  `<span><i class="dot" style="background:${typeColors[i]}"></i>${n}</span>`
+).join("");
+
+const ui = {
+  pause: document.getElementById("pauseBtn"),
+  reset: document.getElementById("resetBtn"),
+  burst: document.getElementById("burstBtn"),
+  speed: document.getElementById("speed"),
+  detail: document.getElementById("detail"),
+  branching: document.getElementById("branching"),
+  fuelPressure: document.getElementById("fuelPressure")
+};
+
+let paused = false;
+let W = 1, H = 1, cx = 0, cy = 0, scale = 1;
+let state;
+let history = [];
+
+function rand(a = 1, b = 0) { return b + Math.random() * (a - b); }
+function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+function len(x, y) { return Math.hypot(x, y); }
+function norm(v) {
+  const l = Math.hypot(v.x, v.y) || 1;
+  return {x: v.x / l, y: v.y / l};
+}
+function pointOnCircle(r) {
+  const a = Math.random() * Math.PI * 2;
+  return {x: Math.cos(a) * r, y: Math.sin(a) * r};
+}
+function randomInside(radius) {
+  const p = pointOnCircle(radius * Math.sqrt(Math.random()));
+  return {x: p.x, y: p.y};
+}
+function mix(a, b, t) { return a + (b - a) * t; }
+function project(p) {
+  return {x: cx + p.x * scale, y: cy + p.y * scale};
+}
+
+class Particle {
+  constructor(type, p) {
+    this.type = type;
+    this.x = p.x;
+    this.y = p.y;
+    this.vx = rand(0.035, -0.035);
+    this.vy = rand(0.035, -0.035);
+    this.life = 0;
+  }
+}
+
+class Transcript {
+  constructor(gene, p) {
+    this.gene = gene;
+    this.x = p.x;
+    this.y = p.y;
+    const d = norm({x: p.x, y: p.y});
+    this.vx = d.x * 0.09 + rand(0.025, -0.025);
+    this.vy = d.y * 0.09 + rand(0.025, -0.025);
+    this.bound = -1;
+    this.progress = 0;
+    this.age = 0;
+  }
+}
+
+class Vesicle {
+  constructor(cargo, p, target) {
+    this.cargo = cargo;
+    this.x = p.x;
+    this.y = p.y;
+    this.tx = target.x;
+    this.ty = target.y;
+    this.age = 0;
+  }
+}
+
+function reset() {
+  const radius = 9.2;
+  const particles = [];
+  const count = Number(ui.detail.value);
+  const probs = [
+    [TYPE.amino, 0.24], [TYPE.silane, 0.14], [TYPE.nh3, 0.20],
+    [TYPE.nh4sh, 0.16], [TYPE.fe, 0.04], [TYPE.al, 0.03],
+    [TYPE.protein, 0.05], [TYPE.h2, 0.035], [TYPE.sitp, 0.07], [TYPE.cofactor, 0.025]
+  ];
+  for (let i = 0; i < count; i++) {
+    const r = Math.random();
+    let acc = 0, type = TYPE.nh3;
+    for (const [t, p] of probs) {
+      acc += p;
+      if (r <= acc) { type = t; break; }
+    }
+    particles.push(new Particle(type, randomInside(radius * 0.92)));
+  }
+
+  const sna = [];
+  const loops = 4.7;
+  for (let i = 0; i < 520; i++) {
+    const u = i / 519;
+    const a = u * Math.PI * 2 * loops;
+    const rr = 1.05 + 0.20 * Math.sin(u * Math.PI * 14);
+    sna.push({x: -1.0 + Math.cos(a) * rr, y: Math.sin(a) * rr + (u - 0.5) * 4.8});
+  }
+
+  const silicotria = [];
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * Math.PI * 2 + 0.2;
+    silicotria.push({
+      x: Math.cos(a) * 4.5,
+      y: Math.sin(a) * 3.8,
+      rx: 1.15,
+      ry: 0.62,
+      phase: rand(Math.PI * 2, 0),
+      potential: 0.72
+    });
+  }
+
+  const metallosomes = [];
+  for (let i = 0; i < 4; i++) {
+    const a = i / 4 * Math.PI * 2 + 0.6;
+    metallosomes.push({x: Math.cos(a) * 3.2, y: Math.sin(a) * 3.0, r: 0.66, stored: 0});
+  }
+
+  const silicosomes = [];
+  for (let i = 0; i < 78; i++) {
+    const p = randomInside(radius * 0.58);
+    silicosomes.push({x: p.x, y: p.y, bound: -1, progress: 0, phase: rand(Math.PI * 2, 0)});
+  }
+
+  const polymerases = [];
+  for (let i = 0; i < 16; i++) {
+    polymerases.push({u: Math.random(), cooldown: Math.floor(rand(100, 0)), gene: i % geneNames.length});
+  }
+
+  const tracks = [];
+  for (const org of silicotria.concat(metallosomes)) {
+    tracks.push({x1: -1.0, y1: 0, x2: org.x, y2: org.y});
+  }
+  for (let i = 0; i < 3; i++) tracks.push({ring: 3.4 + i * 1.25});
+
+  state = {
+    radius,
+    particles,
+    sna,
+    silicotria,
+    metallosomes,
+    silicosomes,
+    polymerases,
+    transcripts: [],
+    vesicles: [],
+    tracks,
+    channels: Array.from({length: 44}, () => pointOnCircle(radius * 0.98)),
+    step: 0,
+    sitp: 180,
+    proteins: 0,
+    vesiclesDelivered: 0,
+    metals: 0,
+    silathioamideBonds: 0,
+    siloxaneCrosslinks: 0,
+    foldingQuality: 0.72,
+    mdEnergyScale: 1.34
+  };
+  history = [];
+}
+
+function resize() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.floor(rect.width * dpr);
+  canvas.height = Math.floor(rect.height * dpr);
+  canvas.style.width = rect.width + "px";
+  canvas.style.height = rect.height + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  W = rect.width;
+  H = rect.height;
+  cx = W * 0.5;
+  cy = H * 0.52;
+  scale = Math.min(W, H) / 22.5;
+
+  const grect = graphCanvas.getBoundingClientRect();
+  graphCanvas.width = Math.floor(grect.width * dpr);
+  graphCanvas.height = Math.floor(grect.height * dpr);
+  graphCanvas.style.width = grect.width + "px";
+  graphCanvas.style.height = grect.height + "px";
+  gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function membraneFluidity() {
+  const branching = Number(ui.branching.value);
+  const cross = Math.min(0.55, state.siloxaneCrosslinks / 1800);
+  return clamp(0.50 + 0.38 * branching - 0.30 * cross, 0.18, 0.95);
+}
+
+function nearestParticle(type, x, y, maxDist) {
+  let best = -1, bd = maxDist * maxDist;
+  for (let i = 0; i < state.particles.length; i++) {
+    const p = state.particles[i];
+    if (p.type !== type) continue;
+    const dx = p.x - x, dy = p.y - y;
+    const d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+
+function convertParticleNear(types, x, y, maxDist, newType) {
+  let best = -1, bd = maxDist * maxDist;
+  for (let i = 0; i < state.particles.length; i++) {
+    const p = state.particles[i];
+    if (!types.includes(p.type)) continue;
+    const dx = p.x - x, dy = p.y - y;
+    const d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; best = i; }
+  }
+  if (best >= 0) {
+    state.particles[best].type = newType;
+    state.particles[best].x = x + rand(0.15, -0.15);
+    state.particles[best].y = y + rand(0.15, -0.15);
+    return true;
+  }
+  return false;
+}
+
+function spawnMistIntake(strength = 1) {
+  const fuelPressure = Number(ui.fuelPressure.value);
+  const batch = Math.floor(8 + 24 * strength);
+  for (let i = 0; i < batch; i++) {
+    const channel = state.channels[Math.floor(rand(state.channels.length, 0))];
+    const inward = norm({x: -channel.x, y: -channel.y});
+    const types = [TYPE.nh3, TYPE.nh4sh, TYPE.amino, TYPE.fe, TYPE.al, TYPE.silane];
+    const weights = [0.24, 0.22, 0.20, 0.05, 0.03, 0.26 * fuelPressure];
+    const total = weights.reduce((a, b) => a + b, 0);
+    let r = Math.random() * total, type = TYPE.nh3;
+    for (let j = 0; j < types.length; j++) {
+      r -= weights[j];
+      if (r <= 0) { type = types[j]; break; }
+    }
+    const p = state.particles[Math.floor(rand(state.particles.length, 0))];
+    p.type = type;
+    p.x = channel.x + inward.x * 0.35;
+    p.y = channel.y + inward.y * 0.35;
+    p.vx = inward.x * 0.12;
+    p.vy = inward.y * 0.12;
+  }
+}
+
+function updatePool(dt) {
+  const fluid = membraneFluidity();
+  for (const p of state.particles) {
+    p.life++;
+    const r = Math.hypot(p.x, p.y) || 1;
+    const tangx = -p.y / r, tangy = p.x / r;
+    p.vx += tangx * 0.003 + rand(0.026, -0.026);
+    p.vy += tangy * 0.003 + rand(0.026, -0.026);
+
+    if (p.type === TYPE.silane) {
+      let best = state.silicotria[0], bd = Infinity;
+      for (const o of state.silicotria) {
+        const d = (p.x - o.x) ** 2 + (p.y - o.y) ** 2;
+        if (d < bd) { bd = d; best = o; }
+      }
+      p.vx += (best.x - p.x) * 0.0014;
+      p.vy += (best.y - p.y) * 0.0014;
+    }
+    if (p.type === TYPE.fe || p.type === TYPE.al) {
+      let best = state.metallosomes[0], bd = Infinity;
+      for (const o of state.metallosomes) {
+        const d = (p.x - o.x) ** 2 + (p.y - o.y) ** 2;
+        if (d < bd) { bd = d; best = o; }
+      }
+      p.vx += (best.x - p.x) * 0.0018;
+      p.vy += (best.y - p.y) * 0.0018;
+    }
+    if (p.type === TYPE.amino) {
+      p.vx += -p.x * 0.0008;
+      p.vy += -p.y * 0.0008;
+    }
+
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vx *= 0.946 + fluid * 0.018;
+    p.vy *= 0.946 + fluid * 0.018;
+
+    const nr = Math.hypot(p.x, p.y);
+    if (nr > state.radius * 0.965) {
+      p.x = p.x / nr * state.radius * 0.955;
+      p.y = p.y / nr * state.radius * 0.955;
+      p.vx *= -0.20;
+      p.vy *= -0.20;
+    }
+  }
+  if (state.step % Math.floor(55 - fluid * 25) === 0) spawnMistIntake(0.45);
+}
+
+function updateGenome(dt) {
+  const readSpeed = 0.00055 * (0.55 + state.sitp / 260) * state.mdEnergyScale;
+  for (const pol of state.polymerases) {
+    pol.u = (pol.u + readSpeed * dt + rand(0.00008, -0.00008)) % 1;
+    pol.cooldown = Math.max(0, pol.cooldown - 1);
+    const gene = Math.floor(pol.u * geneNames.length) % geneNames.length;
+    const local = (pol.u * geneNames.length) % 1;
+    if (local < 0.035 && pol.cooldown <= 0 && state.sitp > 2) {
+      const idx = Math.floor(pol.u * (state.sna.length - 1));
+      const p = state.sna[idx];
+      state.transcripts.push(new Transcript(gene, p));
+      state.sitp -= 1.6;
+      pol.cooldown = Math.floor(rand(145, 60));
+      pol.gene = gene;
+    }
+  }
+}
+
+function updateTranscripts(dt) {
+  for (let ti = state.transcripts.length - 1; ti >= 0; ti--) {
+    const tr = state.transcripts[ti];
+    tr.age++;
+    if (tr.bound < 0) {
+      tr.vx += -tr.x * 0.0009 + rand(0.016, -0.016);
+      tr.vy += -tr.y * 0.0009 + rand(0.016, -0.016);
+      tr.vx *= 0.91;
+      tr.vy *= 0.91;
+      tr.x += tr.vx * dt;
+      tr.y += tr.vy * dt;
+      let best = -1, bd = 0.48 * 0.48;
+      for (let i = 0; i < state.silicosomes.length; i++) {
+        const s = state.silicosomes[i];
+        if (s.bound >= 0) continue;
+        const d = (s.x - tr.x) ** 2 + (s.y - tr.y) ** 2;
+        if (d < bd) { bd = d; best = i; }
+      }
+      if (best >= 0) {
+        tr.bound = best;
+        state.silicosomes[best].bound = ti;
+        state.silicosomes[best].progress = 0;
+      }
+    } else {
+      const s = state.silicosomes[tr.bound];
+      tr.x = s.x;
+      tr.y = s.y;
+      const gene = tr.gene;
+      const needsCofactor = gene === 1 || gene === 3;
+      const cofactorBonus = needsCofactor && nearestParticle(TYPE.cofactor, s.x, s.y, 0.7) >= 0 ? 1.35 : 1.0;
+      const aminoReady = nearestParticle(TYPE.amino, s.x, s.y, 0.9) >= 0;
+      if (state.sitp > 1.5 && aminoReady) {
+        s.progress += 0.008 * dt * cofactorBonus * (0.7 + state.foldingQuality);
+        state.sitp -= 0.010 * (1 + gene * 0.1);
+      }
+      if (s.progress >= 1) {
+        foldProtein(gene, s.x, s.y);
+        state.silicosomes[tr.bound].bound = -1;
+        state.transcripts.splice(ti, 1);
+        remapBindings(ti);
+      }
+    }
+    if (ti < state.transcripts.length && state.transcripts[ti] && state.transcripts[ti].age > 1100) {
+      const bound = state.transcripts[ti].bound;
+      if (bound >= 0) state.silicosomes[bound].bound = -1;
+      state.transcripts.splice(ti, 1);
+      remapBindings(ti);
+    }
+  }
+}
+
+function remapBindings(removedIndex) {
+  for (const s of state.silicosomes) {
+    if (s.bound > removedIndex) s.bound--;
+  }
+}
+
+function foldProtein(gene, x, y) {
+  state.proteins++;
+  state.silathioamideBonds += Math.floor(42 + gene * 9);
+  const stability = gene === 2 ? 1.18 : gene === 3 ? 1.25 : 1.08;
+  state.foldingQuality = clamp(state.foldingQuality * 0.996 + 0.004 * stability, 0, 1.35);
+  convertParticleNear([TYPE.amino], x, y, 1.1, TYPE.protein);
+  const cargo = ["enzyme", "metabolic", "membrane", "storage", "reader", "ribosomal"][gene];
+  let target = {x, y};
+  if (gene === 2) {
+    const d = norm({x, y});
+    target = {x: d.x * state.radius * 0.92, y: d.y * state.radius * 0.92};
+    state.siloxaneCrosslinks += 3;
+  } else if (gene === 1) {
+    let org = state.silicotria[0], bd = Infinity;
+    for (const o of state.silicotria) {
+      const dd = (o.x - x) ** 2 + (o.y - y) ** 2;
+      if (dd < bd) { bd = dd; org = o; }
+    }
+    target = org;
+  } else if (gene === 3) {
+    let org = state.metallosomes[0], bd = Infinity;
+    for (const o of state.metallosomes) {
+      const dd = (o.x - x) ** 2 + (o.y - y) ** 2;
+      if (dd < bd) { bd = dd; org = o; }
+    }
+    target = org;
+  } else if (gene === 4) {
+    target = {x: -1, y: 0};
+  }
+  state.vesicles.push(new Vesicle(cargo, {x, y}, target));
+}
+
+function updateSilicosomes(dt) {
+  for (const s of state.silicosomes) {
+    const r = Math.hypot(s.x, s.y) || 1;
+    s.vx = (-s.y / r) * 0.025 + rand(0.012, -0.012);
+    s.vy = (s.x / r) * 0.025 + rand(0.012, -0.012);
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    const nr = Math.hypot(s.x, s.y);
+    if (nr > state.radius * 0.76) {
+      s.x *= state.radius * 0.76 / nr;
+      s.y *= state.radius * 0.76 / nr;
+    }
+  }
+}
+
+function updateSilicotria(dt) {
+  for (const org of state.silicotria) {
+    org.phase += 0.04 * dt;
+    const fuel = convertParticleNear([TYPE.silane], org.x, org.y, 1.45, TYPE.sitp);
+    const sulfur = convertParticleNear([TYPE.nh4sh], org.x, org.y, 1.75, TYPE.h2);
+    if (fuel && sulfur) {
+      const siHFactor = 413 / 318;
+      org.potential = clamp(org.potential + 0.025 * siHFactor, 0.2, 1.35);
+      state.sitp += 0.72 * siHFactor;
+    } else {
+      org.potential *= 0.9985;
+    }
+  }
+}
+
+function updateMetallosomes(dt) {
+  for (const org of state.metallosomes) {
+    const metal = convertParticleNear([TYPE.fe, TYPE.al], org.x, org.y, 1.0, TYPE.cofactor);
+    if (metal) {
+      org.stored++;
+      state.metals++;
+      state.siloxaneCrosslinks += 1;
+    }
+  }
+}
+
+function updateVesicles(dt) {
+  for (let i = state.vesicles.length - 1; i >= 0; i--) {
+    const v = state.vesicles[i];
+    v.age++;
+    const dx = v.tx - v.x, dy = v.ty - v.y;
+    const d = Math.hypot(dx, dy) || 1;
+    v.x += dx / d * 0.10 * dt + rand(0.008, -0.008);
+    v.y += dy / d * 0.10 * dt + rand(0.008, -0.008);
+    if (d < 0.18 || v.age > 850) {
+      state.vesiclesDelivered++;
+      if (v.cargo === "membrane") state.siloxaneCrosslinks += 5;
+      state.vesicles.splice(i, 1);
+    }
+  }
+}
+
+function update(dt) {
+  const fluid = membraneFluidity();
+  updatePool(dt);
+  updateGenome(dt);
+  updateTranscripts(dt);
+  updateSilicosomes(dt);
+  updateSilicotria(dt);
+  updateMetallosomes(dt);
+  updateVesicles(dt);
+  const potential = state.silicotria.reduce((a, o) => a + o.potential, 0) / state.silicotria.length;
+  state.sitp -= Math.max(0, 0.42 - fluid) * 0.018;
+  state.sitp = Math.max(0, state.sitp);
+  state.membranePotential = potential;
+  state.step++;
+  if (state.particles.length !== Number(ui.detail.value)) adjustDetail(Number(ui.detail.value));
+  history.push({
+    sitp: state.sitp,
+    potential,
+    proteins: state.proteins,
+    metals: state.metals,
+    fluid
+  });
+  if (history.length > 250) history.shift();
+}
+
+function adjustDetail(target) {
+  while (state.particles.length < target) state.particles.push(new Particle(TYPE.nh3, randomInside(state.radius * 0.90)));
+  while (state.particles.length > target) state.particles.pop();
+}
+
+function drawEllipse(x, y, rx, ry, color, alpha = 1, rotation = 0) {
+  const p = project({x, y});
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(rotation);
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rx * scale, ry * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = Math.min(1, alpha + 0.2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.globalCompositeOperation = "source-over";
+
+  const mem = project({x: 0, y: 0});
+  const fluid = membraneFluidity();
+  ctx.strokeStyle = `rgba(132, 151, 190, ${0.35 + fluid * 0.18})`;
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.arc(mem.x, mem.y, state.radius * scale, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(100,255,227,0.16)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(mem.x, mem.y, (state.radius - 0.25) * scale, 0, Math.PI * 2);
+  ctx.stroke();
+
+  for (const ch of state.channels) {
+    const p = project(ch);
+    ctx.fillStyle = "rgba(255,255,255,0.82)";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  for (const tr of state.tracks) {
+    ctx.strokeStyle = "rgba(255,179,71,0.20)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    if (tr.ring) {
+      ctx.arc(mem.x, mem.y, tr.ring * scale, 0, Math.PI * 2);
+    } else {
+      const a = project({x: tr.x1, y: tr.y1});
+      const b = project({x: tr.x2, y: tr.y2});
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+    }
+    ctx.stroke();
+  }
+
+  // SNA genome.
+  ctx.strokeStyle = "rgba(176,113,255,0.85)";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  for (let i = 0; i < state.sna.length; i++) {
+    const base = state.sna[i];
+    const wave = Math.sin(i * 0.12 + state.step * 0.035) * 0.035;
+    const p = project({x: base.x + wave, y: base.y});
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  }
+  ctx.stroke();
+
+  // Organelles.
+  for (const org of state.silicotria) {
+    drawEllipse(org.x, org.y, org.rx, org.ry, org.potential > 0.85 ? "rgba(100,255,227,0.28)" : "rgba(68,111,143,0.25)", 1, Math.sin(org.phase) * 0.3);
+    ctx.strokeStyle = "rgba(100,255,227,0.65)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let i = 0; i < 34; i++) {
+      const t = i / 33 * Math.PI * 2;
+      const x = org.x + Math.cos(t) * org.rx * 0.70;
+      const y = org.y + Math.sin(t * 3 + org.phase) * org.ry * 0.30;
+      const p = project({x, y});
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+  }
+  for (const org of state.metallosomes) {
+    drawEllipse(org.x, org.y, org.r, org.r, org.stored > 0 ? "rgba(197,93,53,0.28)" : "rgba(111,117,133,0.22)", 1);
+  }
+
+  // Cytoplasm particles.
+  for (const p0 of state.particles) {
+    const p = project(p0);
+    ctx.fillStyle = typeColors[p0.type];
+    ctx.globalAlpha = p0.type >= TYPE.fe ? 0.80 : 0.52;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p0.type >= TYPE.fe ? 2.0 : 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Polymerases on SNA.
+  for (const pol of state.polymerases) {
+    const idx = Math.floor(pol.u * (state.sna.length - 1));
+    const p = project(state.sna[idx]);
+    ctx.fillStyle = geneColors[pol.gene];
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.8)";
+    ctx.stroke();
+  }
+
+  // Silicosomes.
+  for (const s of state.silicosomes) {
+    const p = project(s);
+    ctx.fillStyle = s.bound >= 0 ? "#ffffff" : "#32e6a1";
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y - 4.8);
+    ctx.lineTo(p.x + 4.8, p.y);
+    ctx.lineTo(p.x, p.y + 4.8);
+    ctx.lineTo(p.x - 4.8, p.y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Transcripts and vesicles.
+  for (const tr of state.transcripts) {
+    const p = project(tr);
+    ctx.fillStyle = geneColors[tr.gene];
+    ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
+  }
+  for (const v of state.vesicles) {
+    const p = project(v);
+    ctx.fillStyle = "#ffb347";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    const tp = project({x: v.tx, y: v.ty});
+    ctx.strokeStyle = "rgba(255,179,71,0.25)";
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(tp.x, tp.y);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawGraph() {
+  const rect = graphCanvas.getBoundingClientRect();
+  const w = rect.width, h = rect.height;
+  gctx.clearRect(0, 0, w, h);
+  gctx.fillStyle = "#10192b";
+  gctx.fillRect(0, 0, w, h);
+  gctx.strokeStyle = "rgba(148,163,191,0.15)";
+  gctx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    gctx.beginPath();
+    gctx.moveTo(0, h * i / 4);
+    gctx.lineTo(w, h * i / 4);
+    gctx.stroke();
+  }
+  const series = [
+    {key: "sitp", color: "#64ffe3", scale: 260},
+    {key: "potential", color: "#e6cf3f", scale: 1.5},
+    {key: "fluid", color: "#50d890", scale: 1.0},
+    {key: "metals", color: "#c55d35", scale: Math.max(20, state.metals + 10)}
+  ];
+  for (const s of series) {
+    gctx.strokeStyle = s.color;
+    gctx.lineWidth = 1.6;
+    gctx.beginPath();
+    history.forEach((v, i) => {
+      const x = i / Math.max(1, history.length - 1) * w;
+      const y = h - clamp(v[s.key] / s.scale, 0, 1) * h;
+      if (i === 0) gctx.moveTo(x, y);
+      else gctx.lineTo(x, y);
+    });
+    gctx.stroke();
+  }
+}
+
+function updateUI() {
+  document.getElementById("step").textContent = state.step;
+  document.getElementById("sitp").textContent = state.sitp.toFixed(1);
+  document.getElementById("potential").textContent = state.membranePotential.toFixed(2);
+  document.getElementById("transcripts").textContent = state.transcripts.length;
+  document.getElementById("proteins").textContent = state.proteins;
+  document.getElementById("metals").textContent = state.metals;
+  document.getElementById("vesicles").textContent = state.vesiclesDelivered;
+  document.getElementById("fluidity").textContent = membraneFluidity().toFixed(3);
+  document.getElementById("bonds").textContent = state.silathioamideBonds;
+}
+
+let last = performance.now();
+function loop(now) {
+  const elapsed = Math.min(50, now - last);
+  last = now;
+  if (!paused) {
+    const speed = Number(ui.speed.value);
+    const substeps = Math.max(1, Math.floor(speed * 2));
+    for (let i = 0; i < substeps; i++) update(elapsed * 0.020 * speed / substeps);
+  }
+  draw();
+  drawGraph();
+  updateUI();
+  requestAnimationFrame(loop);
+}
+
+ui.pause.onclick = () => {
+  paused = !paused;
+  ui.pause.textContent = paused ? "Resume" : "Pause";
+};
+ui.reset.onclick = reset;
+ui.burst.onclick = () => spawnMistIntake(2.2);
+ui.detail.onchange = () => adjustDetail(Number(ui.detail.value));
+window.addEventListener("resize", resize);
+
+reset();
+resize();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
